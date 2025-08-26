@@ -1,2 +1,3 @@
 - targets:
     - 'frmcompanion:9000'
+    - 'apicache:8080'

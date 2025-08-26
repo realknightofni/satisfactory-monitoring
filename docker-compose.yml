@@ -15,11 +15,8 @@ services:
     image: featheredtoast/ficsit-remote-monitoring-companion
     restart: unless-stopped
     environment:
-      - FRM_HOST=${FRM_HOST:-host.docker.internal}
-      - FRM_PORT=${FRM_PORT:-8080}
-      - FRM_HOSTS=${FRM_HOSTS:-}
-    #extra_hosts:
-    #  - "my-server:192.168.1.100"
+      FRM_HOST: ${REVERSE_PROXY_HOST:-apicache}
+      FRM_PORT: ${REVERSE_PROXY_PORT:-8081}
     ports:
       - "9000:9000"
   prometheus:
@@ -30,17 +27,29 @@ services:
       - prometheus:/prometheus
     ports:
       - "9090:9090"
-
   frmcache:
     build: ./frmcache
     image: featheredtoast/ficsit-remote-monitoring-cache
+    restart: unless-stopped
+    environment:
+      FRM_HOST: ${REVERSE_PROXY_HOST:-apicache}
+      FRM_PORT: ${REVERSE_PROXY_PORT:-8081}
+      PG_HOST: ${PG_HOST:-postgres}
+      PG_PORT: ${PG_PORT:-5432}
+      PG_PASSWORD: ${PG_PASSWORD:-secretpassword}
+      PG_USER: ${PG_USER:-postgres}
+      PG_DB: ${PG_DB:-postgres}
+    depends_on:
+      - postgres
+  apicache:
+    build: ./apicache
+    image: satisfactory-monitoring/apicache
     restart: unless-stopped
     #extra_hosts:
     #  - "my-server:192.168.1.100"
     environment:
       - FRM_HOST=${FRM_HOST:-host.docker.internal}
       - FRM_PORT=${FRM_PORT:-8080}
-      - FRM_HOSTS=${FRM_HOSTS:-}
       - PG_HOST=${PG_HOST:-postgres}
       - PG_PORT=${PG_PORT:-5432}
       - PG_PASSWORD=${PG_PASSWORD:-secretpassword}
@@ -48,6 +57,9 @@ services:
       - PG_DB=${PG_DB:-postgres}
     depends_on:
       - postgres
+    ports:
+      - "8080:8080"
+      - "8081:8081"
   postgres:
     image: postgres:17
     restart: unless-stopped
@@ -55,7 +67,6 @@ services:
       - POSTGRES_PASSWORD=${PG_PASSWORD:-secretpassword}
     volumes:
       - postgresql:/var/lib/postgresql/data
-
   alertmanager-config:
     build: ./alertmanager-config
     image: featheredtoast/ficsit-remote-monitoring-alertmanager-config
@@ -67,7 +78,6 @@ services:
       - FRM_HOSTS=${FRM_HOSTS:-}
       - DISCORD_WEBHOOK=${DISCORD_WEBHOOK:-}
       - DISCORD_WEBHOOKS=${DISCORD_WEBHOOKS:-}
-
   alertmanager:
     image: prom/alertmanager
     restart: unless-stopped
@@ -79,7 +89,6 @@ services:
       alertmanager-config:
         condition: service_completed_successfully
         restart: true
-
   grafana:
     image: grafana/grafana-oss
     restart: unless-stopped
